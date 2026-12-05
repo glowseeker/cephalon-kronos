@@ -1038,7 +1038,8 @@ export function MonitoringProvider({ children }) {
         await new Promise(r => setTimeout(r, attempt === 0 ? 500 : 400))
         if (seq !== relicPickerSeqRef.current) return // picker closed or opened again
         const text = await invoke('ocr_relic_picker_label').catch(() => '')
-        const tier = parseRelicPickerEra(text)
+        // Era names in the game language come from the game dictionary
+        const tier = parseRelicPickerEra(text, exportDataRef.current?.dict ?? exportDataRef.current?.['dict.en'])
         if (tier) {
           if (seq === relicPickerSeqRef.current) sendRelicPickerData(tier)
           return

@@ -568,23 +568,50 @@ export function getRelicNeedChance(rewards, refinement, squadSize = 1) {
  * "ALL" (Omnia fissure). Allows one wrong character per word, because OCR
  * can read "I" or "L" as "1" and "O" as "0". OCR can also drop the space
  * before "ERA" ("LITHERA").
+ *
+ * For other game languages, pass the game dictionary: the era names come
+ * from /Lotus/Language/Relics/Era_* (for example "Лит" or "古纪"). The
+ * dictionary does not have the "ALL" label, so in other languages an Omnia
+ * picker gives null (the caller then shows all relics).
+ * @param {string} text - OCR text of the label.
+ * @param {Object} [dict] - Game dictionary in the game language.
  * @returns {string|null} 'Lith' | 'Meso' | 'Neo' | 'Axi' | 'Requiem' | 'Omnia', or null if not found.
  */
-export function parseRelicPickerEra(text) {
-  const words = (text || '').toUpperCase().split(/[^A-Z0-9]+/)
-    .map(w => (w.length > 3 && w.endsWith('ERA') ? w.slice(0, -3) : w))
-    .filter(w => w.length >= 3 && w !== 'ERA');
+export function parseRelicPickerEra(text, dict = null) {
+  // Upper case, without accents ("Réquiem" -> "REQUIEM")
+  const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+
   const candidates = [['LITH', 'Lith'], ['MESO', 'Meso'], ['NEO', 'Neo'], ['AXI', 'Axi'], ['REQUIEM', 'Requiem'], ['ALL', 'Omnia']];
+  const DICT_KEYS = { LITH: 'Lith', MESO: 'Meso', NEO: 'Neo', AXI: 'Axi', REQUIEM: 'Requiem' };
+  for (const [key, tier] of Object.entries(DICT_KEYS)) {
+    const name = norm(dict?.[`/Lotus/Language/Relics/Era_${key}`]);
+    if (name && !name.startsWith('/') && !candidates.some(([label]) => label === name)) {
+      candidates.push([name, tier]);
+    }
+  }
+
+  const fullText = norm(text);
+  const words = fullText.split(/[^\p{L}\p{N}]+/u)
+    .map(w => (w.length > 3 && w.endsWith('ERA') ? w.slice(0, -3) : w))
+    .filter(w => w.length >= 2 && w !== 'ERA');
+
+  // 1. Whole words, with one wrong character for names of 3 or more letters
   for (const word of words) {
     const base = word.replace(/0/g, 'O');
     const variants = [base.replace(/1/g, 'I'), base.replace(/1/g, 'L')];
     let best = null;
-    let bestDist = 2;
+    let bestDist = Infinity;
     for (const [label, tier] of candidates) {
+      const maxDist = label.length >= 3 ? 1 : 0;
       const d = Math.min(...variants.map(v => levenshteinDistance(v, label)));
-      if (d < bestDist) { best = tier; bestDist = d; }
+      if (d <= maxDist && d < bestDist) { best = tier; bestDist = d; }
     }
     if (best) return best;
+  }
+
+  // 2. Names inside a longer string, for scripts without spaces (for example "古纪时代")
+  for (const [label, tier] of candidates) {
+    if (/[^A-Z]/.test(label) && fullText.includes(label)) return tier;
   }
   return null;
 }
