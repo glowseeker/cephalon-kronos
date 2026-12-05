@@ -63,7 +63,7 @@ export default function RelicPickerOverlay() {
 
   return (
     <div className="w-full h-full bg-zinc-900 flex flex-col">
-      <div className="flex-1 flex items-center gap-4 p-3">
+      <div className="flex-1 flex items-center gap-3 p-2">
         {sections.map(({ key, label }) => {
           const cols = relics[key]
           if (!cols) return null
@@ -72,7 +72,7 @@ export default function RelicPickerOverlay() {
               <div className="text-[10px] font-black uppercase tracking-widest text-kronos-dim mb-1">
                 {label}{eraSuffix}
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1">
                 <Column items={cols.ducat_top} title="Ducat EV" accent="text-amber-400" name={shortName} value={(item) => `${item.evDucats}`} />
                 <Column items={cols.plat_top} title="Plat EV" accent="text-blue-400" name={shortName} value={(item) => `${item.evPlat}p`} />
                 <Column items={cols.missing_top} title={t('relics.missing_short')} accent="text-green-400" name={shortName} value={(item) => `${item.needChance.toFixed(1)}%`} />
@@ -93,18 +93,20 @@ function Column({ items, title, accent, name, value }) {
       </div>
       <div className="flex flex-col gap-1">
         {!items?.length && (
-          <div className="px-2 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
+          <div className="px-1.5 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
         )}
         {items?.map((item, i) => (
           <div
             key={item.name}
-            className="flex items-center justify-between px-2 py-1.5 rounded bg-black/40 border border-white/5"
+            className="flex items-center justify-between px-1.5 py-1.5 rounded bg-black/40 border border-white/5"
           >
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="text-[9px] font-black text-kronos-dim w-3 flex-shrink-0">{i + 1}.</span>
-              <span className="text-[12px] font-bold text-white truncate">{name(item.name)}{item.vaulted && <span className="text-amber-500/80 font-bold"> (V)</span>}</span>
+            <div className="flex items-center gap-1 min-w-0 flex-1">
+              <span className="text-[9px] font-black text-kronos-dim w-2.5 flex-shrink-0">{i + 1}.</span>
+              <span className="text-[11.5px] font-bold text-white truncate">{name(item.name)}</span>
+              {/* Vaulted: a short marker outside the truncated name, so it stays visible */}
+              {item.vaulted && <span className="text-[9px] font-black text-amber-500/80 flex-shrink-0">V</span>}
             </div>
-            <span className={`text-[10px] font-black flex-shrink-0 ml-1 ${accent}`}>
+            <span className={`text-[10px] font-black flex-shrink-0 ml-0.5 ${accent}`}>
               {value(item)}
             </span>
           </div>
