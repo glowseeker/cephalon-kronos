@@ -1033,17 +1033,25 @@ export function MonitoringProvider({ children }) {
       sendRelicPickerData(inMission ? voidTier : null)
       if (inMission) return
 
-      // The screen needs some time to draw the label. Try a few times.
-      for (let attempt = 0; attempt < 3; attempt++) {
-        await new Promise(r => setTimeout(r, attempt === 0 ? 500 : 400))
+      // The game types the label in one letter at a time (about 150-200 ms
+      // for "REQUIEM"), so an early read can see "REQ" only. Read every
+      // 150 ms and use the text only when two reads in a row are the same.
+      let previous = ''
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await new Promise(r => setTimeout(r, attempt === 0 ? 300 : 150))
         if (seq !== relicPickerSeqRef.current) return // picker closed or opened again
-        const text = await invoke('ocr_relic_picker_label').catch(() => '')
-        // Era names in the game language come from the game dictionary
-        const tier = parseRelicPickerEra(text, exportDataRef.current?.dict ?? exportDataRef.current?.['dict.en'])
-        if (tier) {
-          if (seq === relicPickerSeqRef.current) sendRelicPickerData(tier)
-          return
+        const text = (await invoke('ocr_relic_picker_label').catch(() => '')).trim()
+        if (text && text === previous) {
+          // Era names in the game language come from the game dictionary
+          const tier = parseRelicPickerEra(text, exportDataRef.current?.dict ?? exportDataRef.current?.['dict.en'])
+          if (tier) {
+            if (seq === relicPickerSeqRef.current) sendRelicPickerData(tier)
+            return
+          }
+          // A stable text without an era (for example noise while the
+          // screen opens): keep reading
         }
+        previous = text
       }
     }))
 
