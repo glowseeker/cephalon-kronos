@@ -1187,7 +1187,7 @@
     "relics.sort_name": "名前",
     "relics.sort_plat": "プラチナ",
     "relics.sort_plat_gain": "プラチナ獲得量",
-    "relics.sort_missing": "Missing parts",
+    "relics.sort_missing": "Missing mastery parts",
     "relics.missing_chance": "Missing part chance",
     "relics.missing_chance_title": "Chance per run ({refinement}, squad of {size}) to get at least one part you need for gear that is not mastered",
     "relics.needed_part": "Needed for gear that is not mastered",

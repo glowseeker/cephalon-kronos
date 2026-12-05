@@ -165,7 +165,7 @@ export default function Relics() {
     { id: 'plat', label: t('relics.sort_plat'), icon: iconSrc('Platinum') },
     { id: 'ducat_gain', label: t('relics.sort_ducat_gain'), icon: iconSrc('Ducats') },
     { id: 'plat_gain', label: t('relics.sort_plat_gain'), icon: iconSrc('Platinum') },
-    { id: 'missing', label: t('relics.sort_missing'), icon: null }
+    { id: 'missing', label: t('relics.sort_missing'), icon: uiPath ? convertFileSrc(`${uiPath}/IconMastery.png`) : null, mask: true }
   ];
 
   const eraTabs = ['All', ...ERA_ORDER, 'Other'].
@@ -259,7 +259,17 @@ export default function Relics() {
                 }
               }}
               className={`px-3 py-1 rounded-lg text-[10px] uppercase tracking-wider transition-all duration-300 whitespace-nowrap font-sans flex items-center gap-1 ${isActive ? 'bg-kronos-accent text-kronos-bg font-black' : 'text-kronos-dim hover:text-white hover:bg-white/5'}`}>
-                {mode.icon && <img src={mode.icon} className="w-3.5 h-3.5 object-contain" alt="" />}
+                {mode.icon && (mode.mask ?
+                // Same mask style as the sidebar: the icon takes the text color
+                <span
+                  className="w-3.5 h-3.5 inline-block bg-current"
+                  style={{
+                    maskImage: `url(${mode.icon})`, WebkitMaskImage: `url(${mode.icon})`,
+                    maskSize: 'contain', WebkitMaskSize: 'contain',
+                    maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
+                    maskPosition: 'center', WebkitMaskPosition: 'center'
+                  }} /> :
+                <img src={mode.icon} className="w-3.5 h-3.5 object-contain" alt="" />)}
                 {mode.label}
                 {isActive && (sortOrder === 'desc' ? <ChevronDown size={11} className="text-current" /> : <ChevronUp size={11} className="text-current" />)}
               </button>);
