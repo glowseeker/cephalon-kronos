@@ -1039,9 +1039,11 @@ export function MonitoringProvider({ children }) {
       sendRelicPickerData(inMission ? voidTier : null)
       if (inMission) return
 
-      // The game types the label in one letter at a time (about 150-200 ms
-      // for "REQUIEM"), so an early read can see "REQ" only. Read every
-      // 150 ms and use the text only when two reads in a row are the same.
+      // For every era, the game shows the label with a typing animation, one
+      // letter at a time. An early read can see only part of the label (for
+      // example "REQ" or "LIT"), and OCR can read that part as a different
+      // era. Read every 150 ms and use the text only when two reads in a row
+      // are the same.
       let previous = ''
       for (let attempt = 0; attempt < 15; attempt++) {
         await new Promise(r => setTimeout(r, attempt === 0 ? 300 : 150))
