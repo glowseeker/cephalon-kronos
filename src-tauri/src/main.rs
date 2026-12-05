@@ -3768,6 +3768,15 @@ fn reflow_wiki_tab(webview: tauri::Webview, label: String, x: f64, y: f64, width
         })
         .setup(|app| {
             crate::log_scanner::log_app_start(&app.handle());
+            // On Unix, Tauri does not match hidden path components with the
+            // "**" asset scope (require_literal_leading_dot is on by default).
+            // Allow the data root explicitly, so that asset:// URLs also work
+            // when the app is in a hidden folder such as ~/.local/bin.
+            let data_root = get_data_root();
+            match app.asset_protocol_scope().allow_directory(&data_root, true) {
+                Ok(()) => elog!("[STARTUP] asset scope allows data root {}", data_root.display()),
+                Err(e) => elog!("[STARTUP] could not add data root {} to asset scope: {}", data_root.display(), e),
+            }
             let ah = app.handle().clone();
             let ready_fired = Arc::new(AtomicBool::new(false));
             if let Some(main_win) = app.get_webview_window("main") {
