@@ -1049,6 +1049,14 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
               map[un][k] = v;
             }
           }
+          // Relics: warframe-items sets category to the generic "Relics",
+          // but the original export holds the relic name (e.g. "N1").
+          // relicNameFromPath builds "{era} {category} Relic", so without
+          // this all relics known to warframe-items merge into one
+          // "Axi Relics Relic" group.
+          if (origKey === 'ExportRelics' && origEntry?.category) {
+            map[un].category = origEntry.category;
+          }
           // Icons: prefer the original export's INTERNAL card path
           // (/Lotus/Interface/Cards/Images/...) over warframe-items' remote
           // wikiaThumbnail. Internal paths join onto the locally-exported
