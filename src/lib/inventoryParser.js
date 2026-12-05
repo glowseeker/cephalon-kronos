@@ -2601,7 +2601,9 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
         raw.Suits, raw.LongGuns, raw.Pistols, raw.Melee,
         raw.Sentinels, raw.KubrowPets, raw.MoaPets, raw.SentinelWeapons,
         raw.SpaceMelee, raw.SpaceGuns, raw.MechSuits, raw.OperatorAmps,
-        raw.SpaceSuits, raw.Hoverboards, raw.MiscItems, raw.Recipes, raw.Consumables
+        raw.SpaceSuits, raw.Hoverboards, raw.MiscItems, raw.Recipes, raw.Consumables,
+        // Some recipes use cosmetics (alt helmets, syandanas) as ingredients
+        raw.WeaponSkins
       ];
 
       for (const arr of inventoryArrays) {
@@ -2614,13 +2616,6 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
           }
         }
       }
-
-      // Also check the processed all array
-      all.forEach(item => {
-        if (item.owned && item.unique_name) {
-          ownedItemCounts[item.unique_name] = (ownedItemCounts[item.unique_name] ?? 0) + 1;
-        }
-      });
 
       // Mastered items set
       const masteredSet = new Set(
@@ -2697,8 +2692,18 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
           if (!isMasteryPart) hasMastery = false;
         }
 
+        // Some recipes list the same item more than once, for example
+        // Akvasto Prime: Vasto Prime x1, Vasto Prime x1. Merge them so that
+        // one owned copy does not satisfy both entries.
+        const mergedIngredients = new Map();
+        for (const ing of (recipe.ingredients ?? [])) {
+          const prev = mergedIngredients.get(ing.ItemType);
+          if (prev) prev.ItemCount = (prev.ItemCount ?? 1) + (ing.ItemCount ?? 1);
+          else mergedIngredients.set(ing.ItemType, { ...ing });
+        }
+
         // Check all ingredients - separate crafted vs blueprints
-        const ingredients = (recipe.ingredients ?? []).map(ing => {
+        const ingredients = [...mergedIngredients.values()].map(ing => {
           const ingName = resolveName(ing.ItemType, dict, locale, EW, ES, ER, EWf, EA, EM, ECust, EGear, ERecipe);
 
           let have = 0;
