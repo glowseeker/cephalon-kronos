@@ -2606,9 +2606,6 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
         raw.WeaponSkins
       ];
 
-      // Count only from the raw inventory. Do not add items from `all`:
-      // those items are already counted here, and `all` also marks
-      // mastered-but-sold items (XPInfo only) as owned.
       for (const arr of inventoryArrays) {
         if (arr) {
           for (const item of arr) {
