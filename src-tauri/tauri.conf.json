@@ -117,7 +117,7 @@
         "label": "overlay-relic-picker",
         "title": "Cephalon Kronos Overlay",
         "url": "/?overlay=true",
-        "width": 760,
+        "width": 750,
         "height": 240,
         "decorations": false,
         "transparent": false,
