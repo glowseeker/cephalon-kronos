@@ -75,7 +75,7 @@ export default function RelicPickerOverlay() {
               <div className="flex gap-1">
                 <Column items={cols.ducat_top} title="Ducat EV" accent="text-amber-400" name={shortName} value={(item) => `${item.evDucats}`} />
                 <Column items={cols.plat_top} title="Plat EV" accent="text-blue-400" name={shortName} value={(item) => `${item.evPlat}p`} />
-                <Column items={cols.missing_top} title={t('relics.missing_short')} accent="text-green-400" name={shortName} value={(item) => `${item.needChance.toFixed(1)}%`} />
+                <Column items={cols.missing_top} title={t('relics.missing_short')} accent="text-green-400" name={shortName} value={(item) => formatChance(item.needChance)} />
               </div>
             </div>
           )
@@ -83,6 +83,11 @@ export default function RelicPickerOverlay() {
       </div>
     </div>
   )
+}
+
+// One decimal below 10% (2.0%), whole numbers from 10% (25%, 100%), to save space
+function formatChance(percent) {
+  return percent >= 10 ? `${Math.round(percent)}%` : `${percent.toFixed(1)}%`
 }
 
 function Column({ items, title, accent, name, value }) {
