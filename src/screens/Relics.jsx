@@ -18,11 +18,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useUi } from '../contexts/UiContext'
 import { resolveGameTerm } from '../lib/gameTerm'
-import { Search, AlertCircle, Users, Zap, TrendingUp, ChevronUp, ChevronDown } from 'lucide-react';
+import { Search, AlertCircle, Users, Zap, TrendingUp, ChevronUp, ChevronDown, Target } from 'lucide-react';
 import { PageLayout, Input, Card, Tabs, MonitorState } from '../components/UI';
 import { useMonitoring } from '../contexts/MonitoringContext';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { getRelicEV } from '../lib/relicParser';
+import { getRelicEV, getNeededRewardMap, getRelicNeedChance, neededRewardKey } from '../lib/relicParser';
 
 const ERA_ORDER = ['Lith', 'Meso', 'Neo', 'Axi', 'Requiem', 'Omnia'];
 const QUALITY_ORDER = ['Intact', 'Exceptional', 'Flawless', 'Radiant'];
@@ -48,7 +48,7 @@ export default function Relics() {
     else setVaultFilter('All');
   };
   const [squadSize, setSquadSize] = useState(1);
-  const [sortMode, setSortMode] = useState('name'); // 'name' | 'ducat' | 'plat'
+  const [sortMode, setSortMode] = useState('name'); // 'name' | 'ducat' | 'plat' | 'ducat_gain' | 'plat_gain' | 'missing'
   const [sortOrder, setSortOrder] = useState('desc'); // 'asc' | 'desc'
   const [evRefinementOverride, setEvRefinementOverride] = useState('Intact'); // quality
   const [uiPath, setUiPath] = useState('');
@@ -58,6 +58,9 @@ export default function Relics() {
   useEffect(() => {invoke('get_icons_path').then((p) => setIconsPath(p)).catch(() => {});}, []);
 
   const relics = inventoryData?.relics ?? [];
+
+  // Prime parts the player lacks for gear that is not mastered and not owned
+  const neededRewards = useMemo(() => getNeededRewardMap(inventoryData), [inventoryData]);
 
   const baseFiltered = relics.filter((r) => {
     const matchEra = activeEra === 'All' || r.era === activeEra;
@@ -85,7 +88,8 @@ export default function Relics() {
     const enriched = baseFiltered.map((relic) => {
       const sortedRewards = [...(relic.rewards || [])].sort((a, b) => a.tier - b.tier).map((r) => ({
         ...r,
-        plat: allPrices[r.uniqueName] ?? 0
+        plat: allPrices[r.uniqueName] ?? 0,
+        needed: neededRewards.has(neededRewardKey(r.uniqueName))
       }));
 
       const evRefinement = evRefinementOverride;
@@ -103,7 +107,10 @@ export default function Relics() {
       const ducatGain = evDucatsRadiant - evDucatsIntact;
       const relicPlat = allPrices[relic.unique_name] ?? 0;
 
-      return { ...relic, evPlat, evDucats, platGain, ducatGain, relicPlat, sortedRewards, evRefinement };
+      // Chance per run to get at least one needed part
+      const needChance = getRelicNeedChance(sortedRewards, evRefinement, squadSize);
+
+      return { ...relic, evPlat, evDucats, platGain, ducatGain, relicPlat, needChance, sortedRewards, evRefinement };
     });
 
     // 2. Sort
@@ -113,6 +120,7 @@ export default function Relics() {
       if (sortMode === 'plat') res = b.evPlat - a.evPlat;else
       if (sortMode === 'ducat_gain') res = b.ducatGain - a.ducatGain;else
       if (sortMode === 'plat_gain') res = b.platGain - a.platGain;else
+      if (sortMode === 'missing') res = b.needChance - a.needChance || a.name.localeCompare(b.name);else
       res = a.name.localeCompare(b.name);
 
       return sortOrder === 'desc' ? res : -res;
@@ -131,13 +139,14 @@ export default function Relics() {
         ducat: t('relics.expected_ducat'),
         plat: t('relics.expected_platinum'),
         ducat_gain: t('relics.sort_ducat_gain'),
-        plat_gain: t('relics.sort_plat_gain')
+        plat_gain: t('relics.sort_plat_gain'),
+        missing: t('relics.missing_chance')
       };
       const sortLabel = SORT_LABELS[sortMode] || t('relics.sort_name');
       const orderLabel = sortOrder === 'desc' ? t('relics.sort_desc') : t('relics.sort_asc');
       return { [`${t('relics.sorting_by', { label: sortLabel, order: orderLabel })}`]: enriched };
     }
-  }, [baseFiltered, sortMode, allPrices, squadSize, evRefinementOverride, activeQuality]);
+  }, [baseFiltered, sortMode, sortOrder, allPrices, squadSize, evRefinementOverride, activeQuality, neededRewards]);
 
   const totalFilteredGroups = baseFiltered.length;
   const totalFilteredItems = baseFiltered.reduce((s, r) => s + Object.values(r.refinements || {}).reduce((a, b) => a + b, 0), 0);
@@ -149,7 +158,8 @@ export default function Relics() {
     { id: 'ducat', label: t('relics.sort_ducat'), icon: iconSrc('Ducats') },
     { id: 'plat', label: t('relics.sort_plat'), icon: iconSrc('Platinum') },
     { id: 'ducat_gain', label: t('relics.sort_ducat_gain'), icon: iconSrc('Ducats') },
-    { id: 'plat_gain', label: t('relics.sort_plat_gain'), icon: iconSrc('Platinum') }
+    { id: 'plat_gain', label: t('relics.sort_plat_gain'), icon: iconSrc('Platinum') },
+    { id: 'missing', label: t('relics.sort_missing'), icon: null }
   ];
 
   const eraTabs = ['All', ...ERA_ORDER, 'Other'].
@@ -385,6 +395,9 @@ export default function Relics() {
                             return (
                               <div key={ridx} className="flex items-center justify-between gap-2 min-w-0">
                                     <p className={`text-[10px] font-bold leading-tight truncate uppercase ${rarityColor} group-hover:brightness-110 transition-all flex-1`}>
+                                      {sortMode === 'missing' && reward.needed &&
+                                  <span title={t('relics.needed_part')} aria-label={t('relics.needed_part')}><Target size={10} className="inline-block mr-1 -mt-0.5 text-green-400" /></span>
+                                  }
                                       {isMatch && <span className="text-kronos-accent mr-0.5">[</span>}
                                       {reward.name}
                                       {isMatch && <span className="text-kronos-accent ml-0.5">]</span>}
@@ -424,6 +437,18 @@ export default function Relics() {
                                   <span className="text-[12px] font-black text-kronos-accent">{t('relics.platinum', { plat: Math.round(item.evPlat) })}</span>
                                 </div>
                               </div>
+
+                              {sortMode === 'missing' &&
+                          <div className="flex items-center justify-between border-t border-white/5 pt-1.5 mt-0.5" title={t('relics.missing_chance_title', { refinement: evRefinement, size: squadSize })}>
+                                  <div className="flex items-center gap-1.5">
+                                    <Target size={14} className={item.needChance > 0 ? 'text-green-400' : 'text-kronos-dim'} />
+                                    <span className="text-[12px] font-black text-kronos-accent/70 uppercase tracking-tighter">{t('relics.missing_chance')}</span>
+                                  </div>
+                                  <span className={`text-[12px] font-black tabular-nums ${item.needChance > 0 ? 'text-green-400' : 'text-kronos-dim'}`}>
+                                    {(item.needChance * 100).toFixed(1)}%
+                                  </span>
+                                </div>
+                          }
 
                               {(sortMode === 'ducat_gain' || sortMode === 'plat_gain') &&
                           <div className="flex items-center justify-between border-t border-white/5 pt-1.5 mt-0.5">

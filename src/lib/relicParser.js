@@ -492,6 +492,76 @@ export function getRelicEV(rewards, refinement, squadSize = 1, valueKey = 'plat'
   return expectedValue;
 }
 
+/**
+ * Normalizes a reward or part unique name for lookups in getNeededRewardMap().
+ * Relic rewards use /StoreItems/ paths, inventory parts do not.
+ */
+export function neededRewardKey(uniqueName) {
+  return (uniqueName || '').replace('/StoreItems/', '/');
+}
+
+/**
+ * Finds the prime parts that the player still needs.
+ * A part is needed when the player has fewer than the recipe needs, and the
+ * item that the part builds is not mastered and not owned.
+ * Warframe-type parts are recipe "...Component" items, but relics drop the
+ * "...Blueprint" for them, so the key uses the Blueprint name.
+ * @returns {Map<string, {setName: string, missing: number}>} keyed by neededRewardKey()
+ */
+export function getNeededRewardMap(inventoryData) {
+  const needed = new Map();
+  if (!inventoryData?.primeSets) return needed;
+
+  // `all` can hold one entry per owned copy, so merge them per path.
+  // ItemId comes only from a real inventory entry; items that are only in
+  // XPInfo (mastered, then sold) do not have it.
+  const itemState = new Map();
+  for (const item of inventoryData.all ?? []) {
+    if (!item.unique_name) continue;
+    const prev = itemState.get(item.unique_name);
+    itemState.set(item.unique_name, {
+      mastered: (prev?.mastered ?? false) || !!item.mastered,
+      owned: (prev?.owned ?? false) || !!item.ItemId
+    });
+  }
+
+  for (const set of Object.values(inventoryData.primeSets)) {
+    const state = itemState.get(set.setPath);
+    if (state?.mastered || state?.owned) continue;
+    for (const part of set.parts ?? []) {
+      if (!part.unique_name) continue;
+      const need = part.isBlueprint ? 1 : (part.need ?? 1);
+      const have = (part.quantity ?? 0) + (part.crafted ?? 0);
+      if (have >= need) continue;
+      const key = neededRewardKey(part.unique_name).replace(/Component$/, 'Blueprint');
+      needed.set(key, { setName: set.name, missing: need - have });
+    }
+  }
+  return needed;
+}
+
+/**
+ * Calculates the chance that one run of a relic gives at least one needed
+ * reward. Uses the same squad model as getRelicEV(): every squad member opens
+ * the same relic at the same refinement.
+ * @param {Array} rewards - Relic rewards with a boolean `needed` flag.
+ * @param {string} refinement - 'Intact', 'Exceptional', 'Flawless', or 'Radiant'.
+ * @param {number} squadSize - Number of identical relics (1-4).
+ * @returns {number} Probability from 0 to 1.
+ */
+export function getRelicNeedChance(rewards, refinement, squadSize = 1) {
+  if (!rewards || rewards.length === 0) return 0;
+  const chances = DROP_CHANCES[refinement] || DROP_CHANCES['Intact'];
+  let p = 0;
+  for (const r of rewards) {
+    if (!r.needed) continue;
+    if (r.rarity === 'COMMON') p += chances[0];
+    else if (r.rarity === 'UNCOMMON') p += chances[1];
+    else if (r.rarity === 'RARE') p += chances[2];
+  }
+  return 1 - Math.pow(1 - Math.min(p, 1), squadSize);
+}
+
 export function parseRelicName(uniqueName) {
   const parts = uniqueName.split('/');
   const rawName = parts[parts.length - 1];
