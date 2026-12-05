@@ -1188,6 +1188,7 @@
     "relics.sort_plat": "Platyna",
     "relics.sort_plat_gain": "Zysk platyny",
     "relics.sort_missing": "Brakujące części do biegłości",
+    "relics.missing_short": "Biegłość",
     "relics.missing_chance": "Szansa na brakującą część",
     "relics.missing_chance_title": "Szansa na jedno otwarcie ({refinement}, drużyna: {size}) na co najmniej jedną część potrzebną do niewymasterowanego wyposażenia",
     "relics.needed_part": "Potrzebne do niewymasterowanego wyposażenia",

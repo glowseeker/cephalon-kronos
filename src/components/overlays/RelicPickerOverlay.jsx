@@ -52,7 +52,15 @@ export default function RelicPickerOverlay() {
 
   const eraSuffix = relics.era ? ` (${relics.era})` : ''
 
-  // One row per refinement, all for one player
+  // Short relic names: "Meso D8 Relic" -> "D8". The era is in the section
+  // label, so remove it only when all relics have one era (not Omnia).
+  const singleEra = relics.era && relics.era !== 'Omnia'
+  const shortName = (name) => {
+    const n = (name || '').replace(/\s+Relic$/i, '')
+    return singleEra ? n.replace(/^\S+\s+/, '') : n
+  }
+
+  // One group per refinement, all for one player, side by side
   const sections = [
     { key: 'intact', label: t('relics.refinement_intact') },
     { key: 'radiant', label: t('relics.refinement_radiant') }
@@ -60,19 +68,19 @@ export default function RelicPickerOverlay() {
 
   return (
     <div className="w-full h-full bg-zinc-900 flex flex-col">
-      <div className="flex-1 flex flex-col justify-center gap-3 p-3">
+      <div className="flex-1 flex items-center gap-4 p-3">
         {sections.map(({ key, label }) => {
           const cols = relics[key]
           if (!cols) return null
           return (
-            <div key={key}>
+            <div key={key} className="flex-1 min-w-0">
               <div className="text-[10px] font-black uppercase tracking-widest text-kronos-dim mb-1">
                 {label}{eraSuffix}
               </div>
-              <div className="flex gap-2">
-                <Column items={cols.ducat_top} title="Top Ducat EV" accent="text-amber-400" value={(item) => `${item.evDucats}`} />
-                <Column items={cols.plat_top} title="Top Plat EV" accent="text-blue-400" value={(item) => `${item.evPlat}p`} />
-                <Column items={cols.missing_top} title={t('relics.sort_missing')} accent="text-green-400" value={(item) => `${item.needChance.toFixed(1)}%`} />
+              <div className="flex gap-1.5">
+                <Column items={cols.ducat_top} title="Ducat EV" accent="text-amber-400" name={shortName} value={(item) => `${item.evDucats}`} />
+                <Column items={cols.plat_top} title="Plat EV" accent="text-blue-400" name={shortName} value={(item) => `${item.evPlat}p`} />
+                <Column items={cols.missing_top} title={t('relics.missing_short')} accent="text-green-400" name={shortName} value={(item) => `${item.needChance.toFixed(1)}%`} />
               </div>
             </div>
           )
@@ -82,7 +90,7 @@ export default function RelicPickerOverlay() {
   )
 }
 
-function Column({ items, title, accent, value }) {
+function Column({ items, title, accent, name, value }) {
   return (
     <div className="flex-1 min-w-0">
       <div className={`text-[10px] font-black uppercase tracking-widest text-center mb-1.5 truncate ${accent}`}>
@@ -90,16 +98,16 @@ function Column({ items, title, accent, value }) {
       </div>
       <div className="flex flex-col gap-1">
         {!items?.length && (
-          <div className="px-2.5 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
+          <div className="px-2 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
         )}
         {items?.map((item, i) => (
           <div
             key={item.name}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-black/40 border border-white/5"
+            className="flex items-center justify-between px-2 py-1.5 rounded bg-black/40 border border-white/5"
           >
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               <span className="text-[9px] font-black text-kronos-dim w-3 flex-shrink-0">{i + 1}.</span>
-              <span className="text-[12px] font-bold text-white truncate">{item.name}{item.vaulted && <span className="text-amber-500/80 font-bold"> (V)</span>}</span>
+              <span className="text-[12px] font-bold text-white truncate">{name(item.name)}{item.vaulted && <span className="text-amber-500/80 font-bold"> (V)</span>}</span>
             </div>
             <span className={`text-[10px] font-black flex-shrink-0 ml-1 ${accent}`}>
               {value(item)}
