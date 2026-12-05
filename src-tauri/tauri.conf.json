@@ -118,7 +118,7 @@
         "title": "Cephalon Kronos Overlay",
         "url": "/?overlay=true",
         "width": 600,
-        "height": 410,
+        "height": 480,
         "decorations": false,
         "transparent": false,
         "alwaysOnTop": true,
