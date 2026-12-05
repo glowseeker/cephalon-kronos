@@ -4,7 +4,7 @@ import { parseInventory } from '../lib/inventoryParser'
 import { loadLocale } from '../lib/i18n'
 import { buildDropIndex } from '../lib/dropsParser'
 import { parseWorldstate, buildArchimedeaMap } from '../lib/worldstateParser'
-import { getRelicRewards, getAllRelicRewards, getRewardInventoryContext, parseRelicName, fuzzyMatchReward, getRelicEV } from '../lib/relicParser'
+import { getRelicRewards, getAllRelicRewards, getRewardInventoryContext, parseRelicName, fuzzyMatchReward, getNeededRewardMap, buildRelicPickerColumns } from '../lib/relicParser'
 import { listen } from '@tauri-apps/api/event'
 import { getPrice, getPricesBatch } from '../lib/marketEngine'
 import { resolveNode, resolveMissionType, resolveChallenge } from '../lib/warframeUtils'
@@ -1022,18 +1022,7 @@ export function MonitoringProvider({ children }) {
       if (!getSetting('relic_picker_include_vaulted', true)) {
         relics = relics.filter(r => !r.vaulted)
       }
-      const enriched = relics.map(r => {
-        const sortedRewards = (r.rewards || []).map(rw => ({
-          ...rw,
-          plat: allPricesRef.current[rw.uniqueName] ?? 0,
-        }))
-        const evPlat = getRelicEV(sortedRewards, 'Intact', 1, 'plat')
-        const evDucats = getRelicEV(sortedRewards, 'Intact', 1, 'ducats')
-        return { name: r.name, era: r.era, vaulted: r.vaulted, evPlat: Math.round(evPlat), evDucats: Math.round(evDucats) }
-      })
-      const ducatTop = [...enriched].sort((a, b) => b.evDucats - a.evDucats).slice(0, 5)
-      const platTop = [...enriched].sort((a, b) => b.evPlat - a.evPlat).slice(0, 5)
-      const payload = { ducat_top: ducatTop, plat_top: platTop, era: voidTier }
+      const payload = { ...buildRelicPickerColumns(relics, allPricesRef.current, getNeededRewardMap(inventoryData)), era: voidTier }
       invoke('show_overlay_window', { label: 'overlay-relic-picker' }).catch(() => { })
       invoke('relay_event', { event: 'relic-picker-data', payload }).catch(() => { })
     }))
@@ -1048,18 +1037,7 @@ export function MonitoringProvider({ children }) {
       if (!getSetting('relic_picker_include_vaulted', true)) {
         relics = relics.filter(r => !r.vaulted)
       }
-      const enriched = relics.map(r => {
-        const sortedRewards = (r.rewards || []).map(rw => ({
-          ...rw,
-          plat: allPricesRef.current[rw.uniqueName] ?? 0,
-        }))
-        const evPlat = getRelicEV(sortedRewards, 'Intact', 1, 'plat')
-        const evDucats = getRelicEV(sortedRewards, 'Intact', 1, 'ducats')
-        return { name: r.name, era: r.era, vaulted: r.vaulted, evPlat: Math.round(evPlat), evDucats: Math.round(evDucats) }
-      })
-      const ducatTop = [...enriched].sort((a, b) => b.evDucats - a.evDucats).slice(0, 5)
-      const platTop = [...enriched].sort((a, b) => b.evPlat - a.evPlat).slice(0, 5)
-      const payload = { ducat_top: ducatTop, plat_top: platTop, era: voidTier }
+      const payload = { ...buildRelicPickerColumns(relics, allPricesRef.current, getNeededRewardMap(inventoryData)), era: voidTier }
       invoke('relay_event', { event: 'relic-picker-data', payload }).catch(() => { })
     }))
 

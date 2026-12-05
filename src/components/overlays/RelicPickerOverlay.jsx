@@ -31,7 +31,7 @@ export default function RelicPickerOverlay() {
 
     subs.push(listen('relic-picker-data', (e) => {
       const data = e.payload
-      if (data?.ducat_top || data?.plat_top) {
+      if (data?.intact || data?.radiant) {
         setRelics(data)
         showWindow(true)
       }
@@ -52,27 +52,46 @@ export default function RelicPickerOverlay() {
 
   const eraSuffix = relics.era ? ` (${relics.era})` : ''
 
+  // One row per refinement, all for one player
+  const sections = [
+    { key: 'intact', label: t('relics.refinement_intact') },
+    { key: 'radiant', label: t('relics.refinement_radiant') }
+  ]
+
   return (
     <div className="w-full h-full bg-zinc-900 flex flex-col">
-      <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-[360px]">
-          <div className="flex gap-3">
-            <Column items={relics.ducat_top} title={`Top Ducat EV${eraSuffix}`} accent="text-amber-400" />
-            <Column items={relics.plat_top} title={`Top Plat EV${eraSuffix}`} accent="text-blue-400" />
-          </div>
-        </div>
+      <div className="flex-1 flex flex-col justify-center gap-3 p-3">
+        {sections.map(({ key, label }) => {
+          const cols = relics[key]
+          if (!cols) return null
+          return (
+            <div key={key}>
+              <div className="text-[10px] font-black uppercase tracking-widest text-kronos-dim mb-1">
+                {label}{eraSuffix}
+              </div>
+              <div className="flex gap-2">
+                <Column items={cols.ducat_top} title="Top Ducat EV" accent="text-amber-400" value={(item) => `${item.evDucats}`} />
+                <Column items={cols.plat_top} title="Top Plat EV" accent="text-blue-400" value={(item) => `${item.evPlat}p`} />
+                <Column items={cols.missing_top} title={t('relics.sort_missing')} accent="text-green-400" value={(item) => `${item.needChance.toFixed(1)}%`} />
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-function Column({ items, title, accent }) {
+function Column({ items, title, accent, value }) {
   return (
     <div className="flex-1 min-w-0">
-      <div className={`text-[10px] font-black uppercase tracking-widest text-center mb-1.5 ${accent}`}>
+      <div className={`text-[10px] font-black uppercase tracking-widest text-center mb-1.5 truncate ${accent}`}>
         {title}
       </div>
       <div className="flex flex-col gap-1">
+        {!items?.length && (
+          <div className="px-2.5 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
+        )}
         {items?.map((item, i) => (
           <div
             key={item.name}
@@ -83,7 +102,7 @@ function Column({ items, title, accent }) {
               <span className="text-[12px] font-bold text-white truncate">{item.name}{item.vaulted && <span className="text-amber-500/80 font-bold"> (V)</span>}</span>
             </div>
             <span className={`text-[10px] font-black flex-shrink-0 ml-1 ${accent}`}>
-              {title.startsWith('Top Ducat') ? `${item.evDucats}` : `${item.evPlat}p`}
+              {value(item)}
             </span>
           </div>
         ))}

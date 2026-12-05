@@ -562,6 +562,47 @@ export function getRelicNeedChance(rewards, refinement, squadSize = 1) {
   return 1 - Math.pow(1 - Math.min(p, 1), squadSize);
 }
 
+/**
+ * Builds the data for the relic picker overlay: the top relics by ducat EV,
+ * platinum EV and chance to get a needed part, for one player at Intact and
+ * at Radiant.
+ * @param {Array} relics - Relics to rank (already filtered by era and vault status).
+ * @param {Object} prices - Platinum prices keyed by reward unique name.
+ * @param {Map} neededRewards - Result of getNeededRewardMap().
+ * @param {number} limit - Number of relics in each column.
+ */
+export function buildRelicPickerColumns(relics, prices, neededRewards, limit = 5) {
+  const rows = (relics ?? []).map(r => ({
+    relic: r,
+    rewards: (r.rewards || []).map(rw => ({
+      ...rw,
+      plat: prices?.[rw.uniqueName] ?? 0,
+      needed: !!neededRewards?.has(neededRewardKey(rw.uniqueName))
+    }))
+  }));
+
+  const columnsFor = (refinement) => {
+    const scored = rows.map(({ relic, rewards }) => ({
+      name: relic.name,
+      era: relic.era,
+      vaulted: relic.vaulted,
+      evPlat: Math.round(getRelicEV(rewards, refinement, 1, 'plat')),
+      evDucats: Math.round(getRelicEV(rewards, refinement, 1, 'ducats')),
+      // Percent with one decimal, for example 13.0
+      needChance: Math.round(getRelicNeedChance(rewards, refinement, 1) * 1000) / 10
+    }));
+    return {
+      ducat_top: [...scored].sort((a, b) => b.evDucats - a.evDucats).slice(0, limit),
+      plat_top: [...scored].sort((a, b) => b.evPlat - a.evPlat).slice(0, limit),
+      missing_top: scored.filter(s => s.needChance > 0)
+        .sort((a, b) => b.needChance - a.needChance || a.name.localeCompare(b.name))
+        .slice(0, limit)
+    };
+  };
+
+  return { intact: columnsFor('Intact'), radiant: columnsFor('Radiant') };
+}
+
 export function parseRelicName(uniqueName) {
   const parts = uniqueName.split('/');
   const rawName = parts[parts.length - 1];
