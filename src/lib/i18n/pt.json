@@ -386,6 +386,8 @@
     "settings.log_scanner": "Scanner de logs",
     "settings.log_scanner_desc": "Necessário para ler gatilhos das sobreposições",
     "settings.relic_picker_vaulted": "Incluir relíquias cofradas no seletor de relíquias",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "Atualização manual",
     "settings.market_prices": "Preços de mercado",
     "settings.not_fetched": "Ainda não buscado.",

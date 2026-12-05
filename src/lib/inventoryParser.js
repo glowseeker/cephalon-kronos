@@ -1933,6 +1933,16 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
     const un = item.ItemType ?? '';
     primeItemCounts.set(un, item.ItemCount ?? 1);
   }
+  // Number of owned copies of each item. Only real inventory entries have an
+  // ItemId (XPInfo and MiscItems do not), so each entry is one copy.
+  const ownedCopyCounts = new Map();
+  for (const [key, arr] of Object.entries(raw)) {
+    if (!Array.isArray(arr) || key === 'XPInfo' || key === 'PendingRecipes') continue;
+    for (const item of arr) {
+      if (!item?.ItemId || typeof item.ItemType !== 'string') continue;
+      ownedCopyCounts.set(item.ItemType, (ownedCopyCounts.get(item.ItemType) ?? 0) + 1);
+    }
+  }
 
   // Find all prime weapon/warframe recipes and build sets
   const seenPrimeSets = new Set();
@@ -1970,7 +1980,14 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
     // Add prime components from recipe ingredients (exclude resources like orokin cells).
     // Uses isPrimeComponentPath to check the ItemType path directly. No regex.
     const ingredientMap = new Map();
+    // Whole weapons that the recipe uses, for example 2x Vasto Prime for
+    // Akvasto Prime. They are not parts, so they are not in setParts.
+    const subWeapons = new Map();
     for (const ing of (recipe.ingredients ?? [])) {
+      if (ing.ItemType?.startsWith('/Lotus/Weapons/')) {
+        subWeapons.set(ing.ItemType, (subWeapons.get(ing.ItemType) ?? 0) + (ing.ItemCount ?? 1));
+        continue;
+      }
       const ingName = resolveName(ing.ItemType, dict, locale, EW, ES, ER, EWf, EA, EM, ECust, EGear, ERecipe);
       if (!isPrimeComponentPath(ing.ItemType)) continue;
       const key = ing.ItemType;
@@ -2016,7 +2033,11 @@ export function parseInventory(raw, exports, dict, locale = 'en', i18nData = nul
         if (wp && typeof wp.vaulted === 'boolean') return wp.vaulted;
         return false;
       })();
-      primeSets[baseName] = { name: baseName, parts: setParts, ownedCount, totalCount, image: parentImage, setPath: recipe.resultType, vaulted: parentVaulted };
+      primeSets[baseName] = {
+        name: baseName, parts: setParts, ownedCount, totalCount, image: parentImage, setPath: recipe.resultType, vaulted: parentVaulted,
+        ownedCopies: ownedCopyCounts.get(recipe.resultType) ?? 0,
+        subWeapons: [...subWeapons].map(([path, count]) => ({ path, count }))
+      };
       // Also add individual parts to prime_parts array for backwards compatibility
       setParts.forEach(p => {
         if (p.owned) prime_parts.push({ ...p, setName: baseName, category: 'prime_parts' });

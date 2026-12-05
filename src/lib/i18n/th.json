@@ -386,6 +386,8 @@
     "settings.log_scanner": "สแกนเนอร์บันทึก",
     "settings.log_scanner_desc": "จำเป็นสำหรับการอ่านทริกเกอร์ของโอเวอร์เลย์",
     "settings.relic_picker_vaulted": "รวม relic ในห้องนิรภัยในตัวเลือกรีลิก",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "รีเฟรชด้วยตนเอง",
     "settings.market_prices": "ราคาตลาด",
     "settings.not_fetched": "ยังไม่ได้ดึง",

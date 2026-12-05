@@ -386,6 +386,8 @@
     "settings.log_scanner": "ログスキャナー",
     "settings.log_scanner_desc": "オーバーレイのトリガーを読み取るために必要",
     "settings.relic_picker_vaulted": "リリックピッカーにヴォールト済みの遺物を含める",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "手動更新",
     "settings.market_prices": "マーケット価格",
     "settings.not_fetched": "まだ取得されていません。",

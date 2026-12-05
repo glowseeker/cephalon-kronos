@@ -399,6 +399,8 @@
     "settings.log_scanner": "Scanner de journaux",
     "settings.log_scanner_desc": "Nécessaire pour lire les déclencheurs des overlays",
     "settings.relic_picker_vaulted": "Inclure les reliques coffrées dans le sélecteur de reliques",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "Actualisation manuelle",
     "settings.market_prices": "Prix du marché",
     "settings.not_fetched": "Pas encore récupéré.",

@@ -386,6 +386,8 @@
     "settings.log_scanner": "로그 스캐너",
     "settings.log_scanner_desc": "오버레이 트리거를 읽는 데 필요",
     "settings.relic_picker_vaulted": "릴릭 선택기에 볼트 처리된 성유물 포함",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "수동 새로고침",
     "settings.market_prices": "마켓 가격",
     "settings.not_fetched": "아직 가져오지 않음.",

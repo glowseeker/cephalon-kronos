@@ -23,6 +23,7 @@ import { PageLayout, Input, Card, Tabs, MonitorState } from '../components/UI';
 import { useMonitoring } from '../contexts/MonitoringContext';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getRelicEV, getNeededRewardMap, getRelicNeedChance, neededRewardKey } from '../lib/relicParser';
+import { getSetting, onSettingsChanged } from '../lib/settings';
 
 const ERA_ORDER = ['Lith', 'Meso', 'Neo', 'Axi', 'Requiem', 'Omnia'];
 const QUALITY_ORDER = ['Intact', 'Exceptional', 'Flawless', 'Radiant'];
@@ -60,7 +61,12 @@ export default function Relics() {
   const relics = inventoryData?.relics ?? [];
 
   // Prime parts the player lacks for gear that is not mastered and not owned
-  const neededRewards = useMemo(() => getNeededRewardMap(inventoryData), [inventoryData]);
+  const [keepOneWeaponCopy, setKeepOneWeaponCopy] = useState(() => getSetting('relic_keep_one_weapon_copy', false));
+  useEffect(() => onSettingsChanged((s) => setKeepOneWeaponCopy(!!s?.relic_keep_one_weapon_copy)), []);
+  const neededRewards = useMemo(
+    () => getNeededRewardMap(inventoryData, { keepOneWeaponCopy }),
+    [inventoryData, keepOneWeaponCopy]
+  );
 
   const baseFiltered = relics.filter((r) => {
     const matchEra = activeEra === 'All' || r.era === activeEra;

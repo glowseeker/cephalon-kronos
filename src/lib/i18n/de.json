@@ -386,6 +386,8 @@
     "settings.log_scanner": "Protokoll-Scanner",
     "settings.log_scanner_desc": "Erforderlich zum Lesen von Triggern für Overlays",
     "settings.relic_picker_vaulted": "Eingelagerte Relikte in der Reliktauswahl einbeziehen",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "Manuelle Aktualisierung",
     "settings.market_prices": "Marktpreise",
     "settings.not_fetched": "Noch nicht abgerufen.",

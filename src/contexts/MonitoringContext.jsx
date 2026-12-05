@@ -1024,7 +1024,7 @@ export function MonitoringProvider({ children }) {
       if (!getSetting('relic_picker_include_vaulted', true)) {
         relics = relics.filter(r => !r.vaulted)
       }
-      const payload = { ...buildRelicPickerColumns(relics, allPricesRef.current, getNeededRewardMap(inventoryData)), era: tier }
+      const payload = { ...buildRelicPickerColumns(relics, allPricesRef.current, getNeededRewardMap(inventoryData, { keepOneWeaponCopy: getSetting('relic_keep_one_weapon_copy', false) })), era: tier }
       invoke('relay_event', { event: 'relic-picker-data', payload }).catch(() => { })
     }
 

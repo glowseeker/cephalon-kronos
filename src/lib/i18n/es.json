@@ -386,6 +386,8 @@
     "settings.log_scanner": "Escáner de registros",
     "settings.log_scanner_desc": "Necesario para leer los disparadores de las superposiciones",
     "settings.relic_picker_vaulted": "Incluir reliquias de la bóveda en el selector de reliquias",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "Actualización manual",
     "settings.market_prices": "Precios del mercado",
     "settings.not_fetched": "Aún no obtenido.",

@@ -386,6 +386,8 @@
     "settings.log_scanner": "Сканер журналів",
     "settings.log_scanner_desc": "Потрібен для зчитування тригерів оверлеїв",
     "settings.relic_picker_vaulted": "Включати реліквії зі сховища у вибір реліквій",
+    "settings.relic_keep_one_weapon_copy": "Keep one copy of single weapons for dual weapons",
+    "settings.relic_keep_one_weapon_copy_hint": "For relic sorting: when a dual weapon (for example Akvasto Prime) needs single weapons, count one more copy, so one copy stays unused.",
     "settings.manual_refresh": "Ручне оновлення",
     "settings.market_prices": "Ринкові ціни",
     "settings.not_fetched": "Ще не отримано.",

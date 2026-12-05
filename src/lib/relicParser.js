@@ -502,13 +502,25 @@ export function neededRewardKey(uniqueName) {
 
 /**
  * Finds the prime parts that the player still needs.
- * A part is needed when the player has fewer than the recipe needs, and the
- * item that the part builds is not mastered and not owned.
+ *
+ * 1. A set needs one copy when its item is not mastered, not owned and not
+ *    in the Foundry.
+ * 2. Some weapons use whole weapons, for example Akvasto Prime uses
+ *    2x Vasto Prime. When such a weapon needs a copy, the single weapon needs
+ *    as many copies as the recipe uses, minus the copies that the player has
+ *    or builds in the Foundry. With keepOneWeaponCopy, one copy of the single
+ *    weapon stays unused, so the player needs one more.
+ * 3. A part is needed when the player has fewer than (parts per copy x copies).
+ *    Parts that the Foundry builds count as owned.
+ *
  * Warframe-type parts are recipe "...Component" items, but relics drop the
  * "...Blueprint" for them, so the key uses the Blueprint name.
+ * @param {Object} inventoryData - Result of parseInventory().
+ * @param {Object} [options]
+ * @param {boolean} [options.keepOneWeaponCopy=false] - Keep one copy of each single weapon.
  * @returns {Map<string, {setName: string, missing: number}>} keyed by neededRewardKey()
  */
-export function getNeededRewardMap(inventoryData) {
+export function getNeededRewardMap(inventoryData, { keepOneWeaponCopy = false } = {}) {
   const needed = new Map();
   if (!inventoryData?.primeSets) return needed;
 
@@ -525,13 +537,48 @@ export function getNeededRewardMap(inventoryData) {
     });
   }
 
-  for (const set of Object.values(inventoryData.primeSets)) {
-    const state = itemState.get(set.setPath);
-    if (state?.mastered || state?.owned) continue;
+  // Items and parts that the Foundry builds now, keyed by result path
+  const pending = new Map();
+  for (const p of inventoryData.foundry ?? []) {
+    if (p.result_type) pending.set(p.result_type, (pending.get(p.result_type) ?? 0) + 1);
+  }
+
+  const sets = Object.values(inventoryData.primeSets);
+  const copies = (set) => {
+    const owned = set.ownedCopies ?? (itemState.get(set.setPath)?.owned ? 1 : 0);
+    return owned + (pending.get(set.setPath) ?? 0);
+  };
+
+  // Copies of each set item that the player must build
+  const toBuild = new Map();
+  for (const set of sets) {
+    const mastered = !!itemState.get(set.setPath)?.mastered;
+    if (!mastered && copies(set) === 0) toBuild.set(set.setPath, 1);
+  }
+
+  // Single weapons for weapons that need a copy (for example Vasto for Akvasto)
+  const setByPath = new Map(sets.map(s => [s.setPath, s]));
+  const subNeed = new Map();
+  for (const set of sets) {
+    if (!toBuild.has(set.setPath)) continue;
+    for (const { path, count } of set.subWeapons ?? []) {
+      subNeed.set(path, (subNeed.get(path) ?? 0) + count);
+    }
+  }
+  for (const [path, count] of subNeed) {
+    const sub = setByPath.get(path);
+    if (!sub) continue;
+    const missing = count + (keepOneWeaponCopy ? 1 : 0) - copies(sub);
+    if (missing > (toBuild.get(path) ?? 0)) toBuild.set(path, missing);
+  }
+
+  for (const set of sets) {
+    const n = toBuild.get(set.setPath) ?? 0;
+    if (n <= 0) continue;
     for (const part of set.parts ?? []) {
       if (!part.unique_name) continue;
-      const need = part.isBlueprint ? 1 : (part.need ?? 1);
-      const have = (part.quantity ?? 0) + (part.crafted ?? 0);
+      const need = (part.isBlueprint ? 1 : (part.need ?? 1)) * n;
+      const have = (part.quantity ?? 0) + (part.crafted ?? 0) + (pending.get(part.unique_name) ?? 0);
       if (have >= need) continue;
       const key = neededRewardKey(part.unique_name).replace(/Component$/, 'Blueprint');
       needed.set(key, { setName: set.name, missing: need - have });
