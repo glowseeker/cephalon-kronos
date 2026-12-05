@@ -1469,3 +1469,67 @@ pub async fn start_debug_ocr_session(app: AppHandle) -> Result<(), String> {
     detect_slot_count_from_icons(app, true);
     Ok(())
 }
+
+// --- Relic picker era label ---
+//
+// Before a fissure mission, EE.log does not tell which fissure the player
+// selected. The relic picker screen shows the era in its top-left corner
+// ("LITH ERA", "MESO ERA", ... or "ALL" for Omnia), so read it with OCR.
+
+/// Region of the era label at 1920x1080 (x, y, width, height). It holds one
+/// line of text, from "ALL" to "REQUIEM ERA".
+const RELIC_PICKER_LABEL_RECT: (u32, u32, u32, u32) = (80, 105, 260, 40);
+
+/// Captures only the Warframe window. On KDE Wayland, the xcap monitor
+/// capture can block for about one minute before it fails, but the capture
+/// of the XWayland window takes some milliseconds.
+fn capture_warframe_window() -> Option<image::RgbaImage> {
+    let windows = xcap::Window::all().ok()?;
+    let window = windows
+        .iter()
+        .find(|w| w.title().as_deref().unwrap_or("").contains("Warframe"))?;
+    let img = window.capture_image().ok()?;
+    if is_valid_capture(&img) { Some(img) } else { None }
+}
+
+/// Reads the era label on the relic picker screen with OCR. Returns the raw
+/// text (for example "LITH ERA" or "ALL"). The frontend maps it to an era.
+#[tauri::command]
+pub async fn ocr_relic_picker_label(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let t0 = std::time::Instant::now();
+        let image = match capture_warframe_window() {
+            Some(img) => img,
+            None => {
+                let monitor = get_target_monitor(&app).ok_or("No target monitor resolved")?;
+                capture_monitor_image(&app, &monitor)?
+            }
+        };
+
+        // Scale the 1920x1080 reference region to the captured size
+        let (iw, ih) = image.dimensions();
+        let sx = iw as f64 / 1920.0;
+        let sy = ih as f64 / 1080.0;
+        let (rx, ry, rw, rh) = RELIC_PICKER_LABEL_RECT;
+        let x = ((rx as f64 * sx).round() as u32).min(iw.saturating_sub(1));
+        let y = ((ry as f64 * sy).round() as u32).min(ih.saturating_sub(1));
+        let w = ((rw as f64 * sx).round() as u32).min(iw - x);
+        let h = ((rh as f64 * sy).round() as u32).min(ih - y);
+        if w == 0 || h == 0 {
+            return Err("Label region is outside the captured image".to_string());
+        }
+
+        let crop = DynamicImage::ImageRgba8(image).crop_imm(x, y, w, h);
+        let gray = apply_ocr_preprocessing(&crop, None);
+        let locale = crate::load_settings_sync()
+            .get("gameLocale")
+            .and_then(|v| v.as_str())
+            .unwrap_or("en")
+            .to_string();
+        let text = crate::ocr_engine::recognize(&gray, &locale);
+        ocr_log!(&app, "[OCR] relic picker label: {:?} ({}x{} capture, {} ms)", text, iw, ih, t0.elapsed().as_millis());
+        Ok(text)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

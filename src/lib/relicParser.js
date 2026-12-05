@@ -563,6 +563,44 @@ export function getRelicNeedChance(rewards, refinement, squadSize = 1) {
 }
 
 /**
+ * Maps the OCR text of the relic picker era label to a tier.
+ * The label is "LITH ERA", "MESO ERA", "NEO ERA", "AXI ERA", "REQUIEM", or
+ * "ALL" (Omnia fissure). Allows one wrong character per word, because OCR
+ * can read "I" or "L" as "1" and "O" as "0". OCR can also drop the space
+ * before "ERA" ("LITHERA").
+ * @returns {string|null} 'Lith' | 'Meso' | 'Neo' | 'Axi' | 'Requiem' | 'Omnia', or null if not found.
+ */
+export function parseRelicPickerEra(text) {
+  const words = (text || '').toUpperCase().split(/[^A-Z0-9]+/)
+    .map(w => (w.length > 3 && w.endsWith('ERA') ? w.slice(0, -3) : w))
+    .filter(w => w.length >= 3 && w !== 'ERA');
+  const candidates = [['LITH', 'Lith'], ['MESO', 'Meso'], ['NEO', 'Neo'], ['AXI', 'Axi'], ['REQUIEM', 'Requiem'], ['ALL', 'Omnia']];
+  for (const word of words) {
+    const base = word.replace(/0/g, 'O');
+    const variants = [base.replace(/1/g, 'I'), base.replace(/1/g, 'L')];
+    let best = null;
+    let bestDist = 2;
+    for (const [label, tier] of candidates) {
+      const d = Math.min(...variants.map(v => levenshteinDistance(v, label)));
+      if (d < bestDist) { best = tier; bestDist = d; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/**
+ * Keeps the relics that the player can open in a fissure of the given tier.
+ * Omnia fissures take Lith, Meso, Neo and Axi relics, but not Requiem.
+ * Without a tier, all relics stay.
+ */
+export function filterRelicsForTier(relics, tier) {
+  if (!tier) return relics;
+  if (tier === 'Omnia') return relics.filter(r => r.era !== 'Requiem');
+  return relics.filter(r => r.era === tier);
+}
+
+/**
  * Builds the data for the relic picker overlay: the top relics by ducat EV,
  * platinum EV and chance to get a needed part, for one player at Intact and
  * at Radiant.
