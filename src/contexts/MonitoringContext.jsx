@@ -1014,6 +1014,12 @@ export function MonitoringProvider({ children }) {
 
     // Sends the relic picker overlay data. Without a tier, all relics stay.
     const sendRelicPickerData = (tier) => {
+      // Requiem relics give mods: no ducats and no prime parts, so the
+      // overlay columns have no useful data. Hide the overlay.
+      if (tier === 'Requiem') {
+        invoke('relay_event', { event: 'relic-picker-closed', payload: null }).catch(() => { })
+        return
+      }
       let relics = filterRelicsForTier(inventoryData.relics, tier)
       if (!getSetting('relic_picker_include_vaulted', true)) {
         relics = relics.filter(r => !r.vaulted)
