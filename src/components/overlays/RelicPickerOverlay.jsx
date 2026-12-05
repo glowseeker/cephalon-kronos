@@ -52,13 +52,8 @@ export default function RelicPickerOverlay() {
 
   const eraSuffix = relics.era ? ` (${relics.era})` : ''
 
-  // Short relic names: "Meso D8 Relic" -> "D8". The era is in the section
-  // label, so remove it only when all relics have one era (not Omnia).
-  const singleEra = relics.era && relics.era !== 'Omnia'
-  const shortName = (name) => {
-    const n = (name || '').replace(/\s+Relic$/i, '')
-    return singleEra ? n.replace(/^\S+\s+/, '') : n
-  }
+  // Short relic names: "Meso D8 Relic" -> "Meso D8"
+  const shortName = (name) => (name || '').replace(/\s+Relic$/i, '')
 
   // One group per refinement, all for one player, side by side
   const sections = [
