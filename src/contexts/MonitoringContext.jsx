@@ -4,7 +4,7 @@ import { parseInventory } from '../lib/inventoryParser'
 import { loadLocale } from '../lib/i18n'
 import { buildDropIndex } from '../lib/dropsParser'
 import { parseWorldstate, buildArchimedeaMap } from '../lib/worldstateParser'
-import { getRelicRewards, getAllRelicRewards, getRewardInventoryContext, parseRelicName, fuzzyMatchReward, getRelicEV } from '../lib/relicParser'
+import { getRelicRewards, getAllRelicRewards, getRewardInventoryContext, parseRelicName, fuzzyMatchReward, getNeededRewardMap, buildRelicPickerColumns, parseRelicPickerEra, filterRelicsForTier } from '../lib/relicParser'
 import { listen } from '@tauri-apps/api/event'
 import { getPrice, getPricesBatch } from '../lib/marketEngine'
 import { resolveNode, resolveMissionType, resolveChallenge } from '../lib/warframeUtils'
@@ -170,6 +170,9 @@ export function MonitoringProvider({ children }) {
     }
   }, [historyRange, historyFilter, historySearch])
   const allPricesRef = useRef({})
+  // Increments on each relic picker open/close, so that a late OCR result
+  // does not update an overlay that belongs to an older picker screen.
+  const relicPickerSeqRef = useRef(0)
   const [allPrices, setAllPrices] = useState(() => {
     try {
       const data = localStorage.getItem('wfm_price_cache');
@@ -1009,58 +1012,65 @@ export function MonitoringProvider({ children }) {
       ocrActiveRef.current = false
     }))
 
-    subs.push(listen('relic-picker-opened', (e) => {
-      const voidTier = e.payload?.void_tier
-      const inMission = e.payload?.in_mission || false
-      if (!inventoryData?.relics) return
-      let relics = inventoryData.relics
-      // Pre-mission (orbiter) picker has no era to filter by, show all relics.
-      // In-mission picker filters by the fissure void tier.
-      if (inMission && voidTier && voidTier !== 'Omnia') {
-        relics = relics.filter(r => r.era === voidTier)
+    // Sends the relic picker overlay data. Without a tier, all relics stay.
+    const sendRelicPickerData = (tier) => {
+      // Requiem relics give mods: no ducats and no prime parts, so the
+      // overlay columns have no useful data. Hide the overlay.
+      if (tier === 'Requiem') {
+        invoke('relay_event', { event: 'relic-picker-closed', payload: null }).catch(() => { })
+        return
       }
+      let relics = filterRelicsForTier(inventoryData.relics, tier)
       if (!getSetting('relic_picker_include_vaulted', true)) {
         relics = relics.filter(r => !r.vaulted)
       }
-      const enriched = relics.map(r => {
-        const sortedRewards = (r.rewards || []).map(rw => ({
-          ...rw,
-          plat: allPricesRef.current[rw.uniqueName] ?? 0,
-        }))
-        const evPlat = getRelicEV(sortedRewards, 'Intact', 1, 'plat')
-        const evDucats = getRelicEV(sortedRewards, 'Intact', 1, 'ducats')
-        return { name: r.name, era: r.era, vaulted: r.vaulted, evPlat: Math.round(evPlat), evDucats: Math.round(evDucats) }
-      })
-      const ducatTop = [...enriched].sort((a, b) => b.evDucats - a.evDucats).slice(0, 5)
-      const platTop = [...enriched].sort((a, b) => b.evPlat - a.evPlat).slice(0, 5)
-      const payload = { ducat_top: ducatTop, plat_top: platTop, era: voidTier }
-      invoke('show_overlay_window', { label: 'overlay-relic-picker' }).catch(() => { })
+      const payload = { ...buildRelicPickerColumns(relics, allPricesRef.current, getNeededRewardMap(inventoryData, { keepOneWeaponCopy: getSetting('relic_keep_one_weapon_copy', false) })), era: tier }
       invoke('relay_event', { event: 'relic-picker-data', payload }).catch(() => { })
+    }
+
+    subs.push(listen('relic-picker-opened', async (e) => {
+      const voidTier = e.payload?.void_tier
+      const inMission = e.payload?.in_mission || false
+      if (!inventoryData?.relics) return
+      const seq = ++relicPickerSeqRef.current
+      // In a mission, EE.log gives the fissure tier. Before a mission it does
+      // not, so show all relics first and then read the era label with OCR.
+      invoke('show_overlay_window', { label: 'overlay-relic-picker' }).catch(() => { })
+      sendRelicPickerData(inMission ? voidTier : null)
+      if (inMission) return
+
+      // For every era, the game shows the label with a typing animation, one
+      // letter at a time. An early read can see only part of the label (for
+      // example "REQ" or "LIT"), and OCR can read that part as a different
+      // era. Read every 150 ms and use the text only when two reads in a row
+      // are the same.
+      let previous = ''
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await new Promise(r => setTimeout(r, attempt === 0 ? 300 : 150))
+        if (seq !== relicPickerSeqRef.current) return // picker closed or opened again
+        const text = (await invoke('ocr_relic_picker_label').catch(() => '')).trim()
+        if (text && text === previous) {
+          // Era names in the game language come from the game dictionary
+          const tier = parseRelicPickerEra(text, exportDataRef.current?.dict ?? exportDataRef.current?.['dict.en'])
+          if (tier) {
+            if (seq === relicPickerSeqRef.current) sendRelicPickerData(tier)
+            return
+          }
+          // A stable text without an era (for example noise while the
+          // screen opens): keep reading
+        }
+        previous = text
+      }
+    }))
+
+    subs.push(listen('relic-picker-closed', () => {
+      relicPickerSeqRef.current++
     }))
 
     subs.push(listen('relic-picker-tier', (e) => {
       const voidTier = e.payload?.tier
       if (!voidTier || !inventoryData?.relics) return
-      let relics = inventoryData.relics
-      if (voidTier && voidTier !== 'Omnia') {
-        relics = relics.filter(r => r.era === voidTier)
-      }
-      if (!getSetting('relic_picker_include_vaulted', true)) {
-        relics = relics.filter(r => !r.vaulted)
-      }
-      const enriched = relics.map(r => {
-        const sortedRewards = (r.rewards || []).map(rw => ({
-          ...rw,
-          plat: allPricesRef.current[rw.uniqueName] ?? 0,
-        }))
-        const evPlat = getRelicEV(sortedRewards, 'Intact', 1, 'plat')
-        const evDucats = getRelicEV(sortedRewards, 'Intact', 1, 'ducats')
-        return { name: r.name, era: r.era, vaulted: r.vaulted, evPlat: Math.round(evPlat), evDucats: Math.round(evDucats) }
-      })
-      const ducatTop = [...enriched].sort((a, b) => b.evDucats - a.evDucats).slice(0, 5)
-      const platTop = [...enriched].sort((a, b) => b.evPlat - a.evPlat).slice(0, 5)
-      const payload = { ducat_top: ducatTop, plat_top: platTop, era: voidTier }
-      invoke('relay_event', { event: 'relic-picker-data', payload }).catch(() => { })
+      sendRelicPickerData(voidTier)
     }))
 
     subs.push(listen('archon-hunt-modifiers', (e) => {

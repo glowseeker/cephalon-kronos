@@ -429,6 +429,15 @@ export default function SettingsScreen() {
     await setSetting('relic_picker_include_vaulted', val);
   };
 
+  const [relicKeepOneWeaponCopy, setRelicKeepOneWeaponCopy] = useState(
+    () => getSetting('relic_keep_one_weapon_copy', false)
+  );
+
+  const handleSetRelicKeepOneWeaponCopy = async (val) => {
+    setRelicKeepOneWeaponCopy(val);
+    await setSetting('relic_keep_one_weapon_copy', val);
+  };
+
   const handleSetUiScale = async (val) => {
     setFissureUiScale(val);
     await setSetting('fissure_ui_scale', val);
@@ -757,6 +766,20 @@ export default function SettingsScreen() {
                   />
                   <span className={`inline-block h-6 w-11 rounded-full transition-colors ${relicPickerIncludeVaulted ? 'bg-kronos-accent' : 'bg-white/10'}`}>
                     <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${relicPickerIncludeVaulted ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                  </span>
+                </label>
+              </div>
+              <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
+                <span className="text-[10px] font-black uppercase tracking-widest text-kronos-dim" title={t('settings.relic_keep_one_weapon_copy_hint')}>{t('settings.relic_keep_one_weapon_copy')}</span>
+                <label className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={relicKeepOneWeaponCopy}
+                    onChange={(e) => handleSetRelicKeepOneWeaponCopy(e.target.checked)}
+                    className="sr-only"
+                  />
+                  <span className={`inline-block h-6 w-11 rounded-full transition-colors ${relicKeepOneWeaponCopy ? 'bg-kronos-accent' : 'bg-white/10'}`}>
+                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${relicKeepOneWeaponCopy ? 'translate-x-5' : 'translate-x-0.5'}`} />
                   </span>
                 </label>
               </div>

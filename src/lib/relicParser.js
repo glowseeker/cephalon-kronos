@@ -492,6 +492,229 @@ export function getRelicEV(rewards, refinement, squadSize = 1, valueKey = 'plat'
   return expectedValue;
 }
 
+/**
+ * Normalizes a reward or part unique name for lookups in getNeededRewardMap().
+ * Relic rewards use /StoreItems/ paths, inventory parts do not.
+ */
+export function neededRewardKey(uniqueName) {
+  return (uniqueName || '').replace('/StoreItems/', '/');
+}
+
+/**
+ * Finds the prime parts that the player still needs.
+ *
+ * 1. A set needs one copy when its item is not mastered, not owned and not
+ *    in the Foundry.
+ * 2. Some weapons use whole weapons, for example Akvasto Prime uses
+ *    2x Vasto Prime. When such a weapon needs a copy, the single weapon needs
+ *    as many copies as the recipe uses, minus the copies that the player has
+ *    or builds in the Foundry. With keepOneWeaponCopy, one copy of the single
+ *    weapon stays unused, so the player needs one more.
+ * 3. A part is needed when the player has fewer than (parts per copy x copies).
+ *    Parts that the Foundry builds count as owned.
+ *
+ * Warframe-type parts are recipe "...Component" items, but relics drop the
+ * "...Blueprint" for them, so the key uses the Blueprint name.
+ * @param {Object} inventoryData - Result of parseInventory().
+ * @param {Object} [options]
+ * @param {boolean} [options.keepOneWeaponCopy=false] - Keep one copy of each single weapon.
+ * @returns {Map<string, {setName: string, missing: number}>} keyed by neededRewardKey()
+ */
+export function getNeededRewardMap(inventoryData, { keepOneWeaponCopy = false } = {}) {
+  const needed = new Map();
+  if (!inventoryData?.primeSets) return needed;
+
+  // `all` can hold one entry per owned copy, so merge them per path.
+  // ItemId comes only from a real inventory entry; items that are only in
+  // XPInfo (mastered, then sold) do not have it.
+  const itemState = new Map();
+  for (const item of inventoryData.all ?? []) {
+    if (!item.unique_name) continue;
+    const prev = itemState.get(item.unique_name);
+    itemState.set(item.unique_name, {
+      mastered: (prev?.mastered ?? false) || !!item.mastered,
+      owned: (prev?.owned ?? false) || !!item.ItemId
+    });
+  }
+
+  // Items and parts that the Foundry builds now, keyed by result path
+  const pending = new Map();
+  for (const p of inventoryData.foundry ?? []) {
+    if (p.result_type) pending.set(p.result_type, (pending.get(p.result_type) ?? 0) + 1);
+  }
+
+  const sets = Object.values(inventoryData.primeSets);
+  const copies = (set) => {
+    const owned = set.ownedCopies ?? (itemState.get(set.setPath)?.owned ? 1 : 0);
+    return owned + (pending.get(set.setPath) ?? 0);
+  };
+
+  // Copies of each set item that the player must build
+  const toBuild = new Map();
+  for (const set of sets) {
+    const mastered = !!itemState.get(set.setPath)?.mastered;
+    if (!mastered && copies(set) === 0) toBuild.set(set.setPath, 1);
+  }
+
+  // Single weapons for weapons that need a copy (for example Vasto for Akvasto)
+  const setByPath = new Map(sets.map(s => [s.setPath, s]));
+  const subNeed = new Map();
+  for (const set of sets) {
+    if (!toBuild.has(set.setPath)) continue;
+    for (const { path, count } of set.subWeapons ?? []) {
+      subNeed.set(path, (subNeed.get(path) ?? 0) + count);
+    }
+  }
+  for (const [path, count] of subNeed) {
+    const sub = setByPath.get(path);
+    if (!sub) continue;
+    const missing = count + (keepOneWeaponCopy ? 1 : 0) - copies(sub);
+    if (missing > (toBuild.get(path) ?? 0)) toBuild.set(path, missing);
+  }
+
+  for (const set of sets) {
+    const n = toBuild.get(set.setPath) ?? 0;
+    if (n <= 0) continue;
+    for (const part of set.parts ?? []) {
+      if (!part.unique_name) continue;
+      const need = (part.isBlueprint ? 1 : (part.need ?? 1)) * n;
+      const have = (part.quantity ?? 0) + (part.crafted ?? 0) + (pending.get(part.unique_name) ?? 0);
+      if (have >= need) continue;
+      const key = neededRewardKey(part.unique_name).replace(/Component$/, 'Blueprint');
+      needed.set(key, { setName: set.name, missing: need - have });
+    }
+  }
+  return needed;
+}
+
+/**
+ * Calculates the chance that one run of a relic gives at least one needed
+ * reward. Uses the same squad model as getRelicEV(): every squad member opens
+ * the same relic at the same refinement.
+ * @param {Array} rewards - Relic rewards with a boolean `needed` flag.
+ * @param {string} refinement - 'Intact', 'Exceptional', 'Flawless', or 'Radiant'.
+ * @param {number} squadSize - Number of identical relics (1-4).
+ * @returns {number} Probability from 0 to 1.
+ */
+export function getRelicNeedChance(rewards, refinement, squadSize = 1) {
+  if (!rewards || rewards.length === 0) return 0;
+  const chances = DROP_CHANCES[refinement] || DROP_CHANCES['Intact'];
+  let p = 0;
+  for (const r of rewards) {
+    if (!r.needed) continue;
+    if (r.rarity === 'COMMON') p += chances[0];
+    else if (r.rarity === 'UNCOMMON') p += chances[1];
+    else if (r.rarity === 'RARE') p += chances[2];
+  }
+  return 1 - Math.pow(1 - Math.min(p, 1), squadSize);
+}
+
+/**
+ * Maps the OCR text of the relic picker era label to a tier.
+ * The label is "LITH ERA", "MESO ERA", "NEO ERA", "AXI ERA", "REQUIEM", or
+ * "ALL" (Omnia fissure). Allows one wrong character per word, because OCR
+ * can read "I" or "L" as "1" and "O" as "0". OCR can also drop the space
+ * before "ERA" ("LITHERA").
+ *
+ * For other game languages, pass the game dictionary: the era names come
+ * from /Lotus/Language/Relics/Era_* (for example "Лит" or "古纪"). The
+ * dictionary does not have the "ALL" label, so in other languages an Omnia
+ * picker gives null (the caller then shows all relics).
+ * @param {string} text - OCR text of the label.
+ * @param {Object} [dict] - Game dictionary in the game language.
+ * @returns {string|null} 'Lith' | 'Meso' | 'Neo' | 'Axi' | 'Requiem' | 'Omnia', or null if not found.
+ */
+export function parseRelicPickerEra(text, dict = null) {
+  // Upper case, without accents ("Réquiem" -> "REQUIEM")
+  const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+
+  const candidates = [['LITH', 'Lith'], ['MESO', 'Meso'], ['NEO', 'Neo'], ['AXI', 'Axi'], ['REQUIEM', 'Requiem'], ['ALL', 'Omnia']];
+  const DICT_KEYS = { LITH: 'Lith', MESO: 'Meso', NEO: 'Neo', AXI: 'Axi', REQUIEM: 'Requiem' };
+  for (const [key, tier] of Object.entries(DICT_KEYS)) {
+    const name = norm(dict?.[`/Lotus/Language/Relics/Era_${key}`]);
+    if (name && !name.startsWith('/') && !candidates.some(([label]) => label === name)) {
+      candidates.push([name, tier]);
+    }
+  }
+
+  const fullText = norm(text);
+  const words = fullText.split(/[^\p{L}\p{N}]+/u)
+    .map(w => (w.length > 3 && w.endsWith('ERA') ? w.slice(0, -3) : w))
+    .filter(w => w.length >= 2 && w !== 'ERA');
+
+  // 1. Whole words, with one wrong character for names of 3 or more letters
+  for (const word of words) {
+    const base = word.replace(/0/g, 'O');
+    const variants = [base.replace(/1/g, 'I'), base.replace(/1/g, 'L')];
+    let best = null;
+    let bestDist = Infinity;
+    for (const [label, tier] of candidates) {
+      const maxDist = label.length >= 3 ? 1 : 0;
+      const d = Math.min(...variants.map(v => levenshteinDistance(v, label)));
+      if (d <= maxDist && d < bestDist) { best = tier; bestDist = d; }
+    }
+    if (best) return best;
+  }
+
+  // 2. Names inside a longer string, for scripts without spaces (for example "古纪时代")
+  for (const [label, tier] of candidates) {
+    if (/[^A-Z]/.test(label) && fullText.includes(label)) return tier;
+  }
+  return null;
+}
+
+/**
+ * Keeps the relics that the player can open in a fissure of the given tier.
+ * Omnia fissures take Lith, Meso, Neo and Axi relics, but not Requiem.
+ * Without a tier, all relics stay.
+ */
+export function filterRelicsForTier(relics, tier) {
+  if (!tier) return relics;
+  if (tier === 'Omnia') return relics.filter(r => r.era !== 'Requiem');
+  return relics.filter(r => r.era === tier);
+}
+
+/**
+ * Builds the data for the relic picker overlay: the top relics by ducat EV,
+ * platinum EV and chance to get a needed part, for one player at Intact and
+ * at Radiant.
+ * @param {Array} relics - Relics to rank (already filtered by era and vault status).
+ * @param {Object} prices - Platinum prices keyed by reward unique name.
+ * @param {Map} neededRewards - Result of getNeededRewardMap().
+ * @param {number} limit - Number of relics in each column.
+ */
+export function buildRelicPickerColumns(relics, prices, neededRewards, limit = 5) {
+  const rows = (relics ?? []).map(r => ({
+    relic: r,
+    rewards: (r.rewards || []).map(rw => ({
+      ...rw,
+      plat: prices?.[rw.uniqueName] ?? 0,
+      needed: !!neededRewards?.has(neededRewardKey(rw.uniqueName))
+    }))
+  }));
+
+  const columnsFor = (refinement) => {
+    const scored = rows.map(({ relic, rewards }) => ({
+      name: relic.name,
+      era: relic.era,
+      vaulted: relic.vaulted,
+      evPlat: Math.round(getRelicEV(rewards, refinement, 1, 'plat')),
+      evDucats: Math.round(getRelicEV(rewards, refinement, 1, 'ducats')),
+      // Percent with one decimal, for example 13.0
+      needChance: Math.round(getRelicNeedChance(rewards, refinement, 1) * 1000) / 10
+    }));
+    return {
+      ducat_top: [...scored].sort((a, b) => b.evDucats - a.evDucats).slice(0, limit),
+      plat_top: [...scored].sort((a, b) => b.evPlat - a.evPlat).slice(0, limit),
+      missing_top: scored.filter(s => s.needChance > 0)
+        .sort((a, b) => b.needChance - a.needChance || a.name.localeCompare(b.name))
+        .slice(0, limit)
+    };
+  };
+
+  return { intact: columnsFor('Intact'), radiant: columnsFor('Radiant') };
+}
+
 export function parseRelicName(uniqueName) {
   const parts = uniqueName.split('/');
   const rawName = parts[parts.length - 1];

@@ -31,7 +31,7 @@ export default function RelicPickerOverlay() {
 
     subs.push(listen('relic-picker-data', (e) => {
       const data = e.payload
-      if (data?.ducat_top || data?.plat_top) {
+      if (data?.intact || data?.radiant) {
         setRelics(data)
         showWindow(true)
       }
@@ -52,38 +52,67 @@ export default function RelicPickerOverlay() {
 
   const eraSuffix = relics.era ? ` (${relics.era})` : ''
 
+  // Short relic names: "Meso D8 Relic" -> "Meso D8"
+  const shortName = (name) => (name || '').replace(/\s+Relic$/i, '')
+
+  // One group per refinement, all for one player, side by side
+  const sections = [
+    { key: 'intact', label: t('relics.refinement_intact') },
+    { key: 'radiant', label: t('relics.refinement_radiant') }
+  ]
+
   return (
     <div className="w-full h-full bg-zinc-900 flex flex-col">
-      <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-[360px]">
-          <div className="flex gap-3">
-            <Column items={relics.ducat_top} title={`Top Ducat EV${eraSuffix}`} accent="text-amber-400" />
-            <Column items={relics.plat_top} title={`Top Plat EV${eraSuffix}`} accent="text-blue-400" />
-          </div>
-        </div>
+      <div className="flex-1 flex items-center gap-3 p-2">
+        {sections.map(({ key, label }) => {
+          const cols = relics[key]
+          if (!cols) return null
+          return (
+            <div key={key} className="flex-1 min-w-0">
+              <div className="text-[10px] font-black uppercase tracking-widest text-kronos-dim mb-1">
+                {label}{eraSuffix}
+              </div>
+              <div className="flex gap-1">
+                <Column items={cols.ducat_top} title="Ducat EV" accent="text-amber-400" name={shortName} value={(item) => `${item.evDucats}`} />
+                <Column items={cols.plat_top} title="Plat EV" accent="text-blue-400" name={shortName} value={(item) => `${item.evPlat}p`} />
+                <Column items={cols.missing_top} title={t('relics.missing_short')} accent="text-green-400" name={shortName} value={(item) => formatChance(item.needChance)} />
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-function Column({ items, title, accent }) {
+// One decimal below 10% (2.0%), whole numbers from 10% (25%, 100%), to save space
+function formatChance(percent) {
+  return percent >= 10 ? `${Math.round(percent)}%` : `${percent.toFixed(1)}%`
+}
+
+function Column({ items, title, accent, name, value }) {
   return (
     <div className="flex-1 min-w-0">
-      <div className={`text-[10px] font-black uppercase tracking-widest text-center mb-1.5 ${accent}`}>
+      <div className={`text-[10px] font-black uppercase tracking-widest text-center mb-1.5 truncate ${accent}`}>
         {title}
       </div>
       <div className="flex flex-col gap-1">
+        {!items?.length && (
+          <div className="px-1.5 py-1.5 text-center text-[12px] font-bold text-kronos-dim">–</div>
+        )}
         {items?.map((item, i) => (
           <div
             key={item.name}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-black/40 border border-white/5"
+            className="flex items-center justify-between px-1.5 py-1.5 rounded bg-black/40 border border-white/5"
           >
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="text-[9px] font-black text-kronos-dim w-3 flex-shrink-0">{i + 1}.</span>
-              <span className="text-[12px] font-bold text-white truncate">{item.name}{item.vaulted && <span className="text-amber-500/80 font-bold"> (V)</span>}</span>
+            <div className="flex items-center gap-1 min-w-0 flex-1">
+              <span className="text-[9px] font-black text-kronos-dim w-2.5 flex-shrink-0">{i + 1}.</span>
+              <span className="text-[11.5px] font-bold text-white truncate">{name(item.name)}</span>
+              {/* Vaulted: a short marker outside the truncated name, so it stays visible */}
+              {item.vaulted && <span className="text-[9px] font-black text-amber-500/80 flex-shrink-0">V</span>}
             </div>
-            <span className={`text-[10px] font-black flex-shrink-0 ml-1 ${accent}`}>
-              {title.startsWith('Top Ducat') ? `${item.evDucats}` : `${item.evPlat}p`}
+            <span className={`text-[10px] font-black flex-shrink-0 ml-0.5 ${accent}`}>
+              {value(item)}
             </span>
           </div>
         ))}

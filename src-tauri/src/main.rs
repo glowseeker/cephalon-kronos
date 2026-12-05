@@ -3950,6 +3950,7 @@ fn reflow_wiki_tab(webview: tauri::Webview, label: String, x: f64, y: f64, width
             crate::ocr::save_debug_screenshot,
             crate::ocr::start_debug_ocr_session,
             crate::ocr::trigger_manual_ocr,
+            crate::ocr::ocr_relic_picker_label,
             // --- overlay ---
             show_notification,
             show_relic_overlay,
